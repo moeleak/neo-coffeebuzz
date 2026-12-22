@@ -5,11 +5,13 @@ import XCTest
 final class ScreenTests: XCTestCase {
     private var app: XCUIApplication!
 
-    private func launch(_ arguments: [String]) {
+    private func launch(_ arguments: [String], rules: String = "[]") {
         continueAfterFailure = true
         app = XCUIApplication()
-        // The rules are JSON, here an empty list.
-        app.launchArguments = arguments + ["-ApplePersistenceIgnoreState", "YES", "-rules", "<5b5d>"]
+        let hex = rules.utf8.map { String(format: "%02x", $0) }.joined()
+        app.launchArguments = arguments + [
+            "-ApplePersistenceIgnoreState", "YES", "-settingsSuite", "UITests", "-rules", "<\(hex)>",
+        ]
         app.launch()
     }
 
@@ -139,12 +141,17 @@ final class ScreenTests: XCTestCase {
         }
         Thread.sleep(forTimeInterval: 1)
         capture("rule-editor")
+        // Below 1% holds on no Mac, so the rule comes to hold when that condition goes.
+        editor.popUpButtons.matching(NSPredicate(format: "value == 'is at least'")).firstMatch.click()
+        app.menuItems["is below"].firstMatch.click()
+        let percent = editor.textFields.firstMatch
+        percent.doubleClick()
+        percent.typeText("1")
         editor.buttons["Done"].click()
-        XCTAssertTrue(app.staticTexts["When a network is connected and the battery is at least 20%"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["When a network is connected and the battery is below 1%"].waitForExistence(timeout: 5))
         Thread.sleep(forTimeInterval: 1)
         capture("settings-rules")
 
-        // This Mac has no battery, so the rule comes to hold when that condition goes.
         let window = app.windows["Neo Coffee Buzz"]
         XCTAssertTrue(window.staticTexts["Off"].exists)
         app.buttons["Edit Rule"].firstMatch.click()
@@ -154,6 +161,9 @@ final class ScreenTests: XCTestCase {
         XCTAssertTrue(window.staticTexts["Off"].exists)
         app.buttons["Edit Rule"].firstMatch.click()
         XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        // The field still has a number to hand over when its row goes.
+        percent.doubleClick()
+        percent.typeText("50")
         editor.buttons.matching(identifier: "Remove Condition").element(boundBy: 1).click()
         editor.buttons["Done"].click()
         XCTAssertTrue(app.staticTexts["When a network is connected"].waitForExistence(timeout: 5))
@@ -162,5 +172,36 @@ final class ScreenTests: XCTestCase {
 
         app.buttons["Delete Rule"].firstMatch.click()
         XCTAssertTrue(app.staticTexts["No Rules"].waitForExistence(timeout: 5))
+    }
+
+    func testRulesCanBeDraggedAndOpened() {
+        let rules = [1, 2].map {
+            """
+            {"id":"6F9619FF-8B86-D011-B42D-00C04FC964F\($0)","conditions":[{"battery":{"_0":"below","percent":\($0)}}],\
+            "target":"buzz","delay":0,"ending":{"keep":{}}}
+            """
+        }
+        launch(["-hasOnboarded", "YES", "-interface", "window"], rules: "[\(rules.joined(separator: ","))]")
+        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 10))
+        app.typeKey(",", modifierFlags: .command)
+        let tab = app.toolbars.buttons["Rules"].firstMatch
+        XCTAssertTrue(tab.waitForExistence(timeout: 10))
+        tab.click()
+        let first = app.staticTexts["When the battery is below 1%"]
+        let second = app.staticTexts["When the battery is below 2%"]
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        XCTAssertLessThan(first.frame.minY, second.frame.minY)
+        let middle = CGVector(dx: 0.5, dy: 0.5)
+        first.coordinate(withNormalizedOffset: middle).press(
+            forDuration: 0.3,
+            thenDragTo: second.coordinate(withNormalizedOffset: middle).withOffset(CGVector(dx: 0, dy: 40)),
+            withVelocity: .slow, thenHoldForDuration: 0.5)
+        Thread.sleep(forTimeInterval: 1)
+        capture("settings-rules-dragged")
+        XCTAssertLessThan(second.frame.minY, first.frame.minY)
+
+        first.doubleClick()
+        XCTAssertTrue(app.sheets.firstMatch.waitForExistence(timeout: 5))
+        capture("rule-editor-double-click")
     }
 }

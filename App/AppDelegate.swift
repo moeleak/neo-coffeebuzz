@@ -1,7 +1,9 @@
 import AppKit
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private let settings = Settings()
+    /// The UI tests name a suite, to leave the settings of the installed app alone.
+    private let settings = Settings(
+        defaults: UserDefaults.standard.string(forKey: "settingsSuite").flatMap { UserDefaults(suiteName: $0) } ?? .standard)
     private lazy var controller = ModeController(settings: settings, blocker: PowerAssertions())
     private lazy var rules = RuleEngine(settings: settings, controller: controller)
     private lazy var monitor = SystemMonitor { [weak self] in self?.rules.update($0) }

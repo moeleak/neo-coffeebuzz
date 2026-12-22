@@ -13,22 +13,27 @@ struct RuleEditor: View {
     let save: (Rule) -> Void
     @State private var rule: Rule
     @State private var rows: [Row]
+    @State private var isDelayed: Bool
     @Environment(\.dismiss) private var dismiss
 
     init(settings: Settings, rule: Rule, save: @escaping (Rule) -> Void) {
         self.settings = settings
         self.save = save
-        _rule = State(initialValue: rule)
         _rows = State(initialValue: rule.conditions.map { Row(condition: $0) })
+        _isDelayed = State(initialValue: rule.delay > 0)
+        var rule = rule
+        // What "After" starts out as.
+        if rule.delay == 0 { rule.delay = 1800 }
+        _rule = State(initialValue: rule)
     }
 
     var body: some View {
         VStack(spacing: 0) {
             Form {
                 Section {
-                    ForEach($rows) { $row in
+                    ForEach(rows) { row in
                         HStack {
-                            ConditionFields(condition: $row.condition)
+                            ConditionFields(condition: condition(of: row))
                             Spacer()
                             Button("Remove Condition", systemImage: "minus.circle") {
                                 rows.removeAll { $0.id == row.id }
@@ -59,12 +64,8 @@ struct RuleEditor: View {
                     }
                     LabeledContent("Timing") {
                         HStack {
-                            if rule.delay > 0 {
-                                // Zero would turn the rule into an immediate one while typing.
-                                DurationFields(seconds: Binding(get: { rule.delay }, set: { rule.delay = max(1, $0) }))
-                            }
-                            Picker("Timing", selection: Binding(
-                                get: { rule.delay > 0 }, set: { rule.delay = $0 ? 1800 : 0 })) {
+                            if isDelayed { DurationFields(seconds: $rule.delay) }
+                            Picker("Timing", selection: $isDelayed) {
                                 Text("Immediately").tag(false)
                                 Text("After").tag(true)
                             }
@@ -89,17 +90,33 @@ struct RuleEditor: View {
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Done") {
-                    rule.conditions = rows.map(\.condition)
-                    save(rule)
-                    dismiss()
-                }
-                .keyboardShortcut(.defaultAction)
-                .disabled(!rows.allSatisfy(\.condition.isComplete))
+                Button("Done", action: finish)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(!isComplete)
             }
             .padding(12)
         }
         .frame(width: 500, height: 420)
+    }
+
+    private var isComplete: Bool { rows.allSatisfy(\.condition.isComplete) && (!isDelayed || rule.delay > 0) }
+
+    private func finish() {
+        commitEditing()
+        guard isComplete else { return }
+        rule.conditions = rows.map(\.condition)
+        if !isDelayed { rule.delay = 0 }
+        save(rule)
+        dismiss()
+    }
+
+    /// Looks the row up each time, as a field may still hand over its number after its row is gone.
+    private func condition(of row: Row) -> Binding<Condition> {
+        Binding {
+            rows.first { $0.id == row.id }?.condition ?? row.condition
+        } set: { new in
+            if let index = rows.firstIndex(where: { $0.id == row.id }) { rows[index].condition = new }
+        }
     }
 
     private var note: String? {
@@ -214,18 +231,30 @@ private struct ConditionFields: View {
 
 private struct AppPicker: View {
     @Binding var app: AppReference?
+    @State private var choices = Self.runningApps()
 
     var body: some View {
-        Menu(app?.name ?? "Choose App") {
-            ForEach(runningApps, id: \.bundleID) { running in
+        Menu(title) {
+            ForEach(choices, id: \.bundleID) { running in
                 Button(running.name) { app = running }
             }
             Divider()
             Button("Other…", action: browse)
         }
+        .help(app?.name ?? "")
+        // The user may have gone to open the app that is wanted.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            choices = Self.runningApps()
+        }
     }
 
-    private var runningApps: [AppReference] {
+    /// A long name would push the rest out of the row.
+    private var title: String {
+        guard let name = app?.name else { return "Choose App" }
+        return name.count > 22 ? name.prefix(21) + "…" : name
+    }
+
+    private static func runningApps() -> [AppReference] {
         let apps = NSWorkspace.shared.runningApplications.compactMap { running -> AppReference? in
             guard running.activationPolicy == .regular, let id = running.bundleIdentifier,
                   id != Bundle.main.bundleIdentifier else { return nil }

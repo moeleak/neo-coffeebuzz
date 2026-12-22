@@ -1,5 +1,8 @@
 import SwiftUI
 
+/// Makes a number field that is being edited hand over what has been typed.
+func commitEditing() { NSApp.keyWindow?.makeFirstResponder(nil) }
+
 /// Hours, minutes and seconds as three small number fields.
 struct DurationFields: View {
     @Binding var seconds: Int
@@ -57,6 +60,8 @@ struct TimerEditor: View {
             HStack {
                 Button("Cancel", role: .cancel, action: close).keyboardShortcut(.cancelAction)
                 Button("Start Timer") {
+                    commitEditing()
+                    guard seconds > 0 else { return }
                     controller.startTimer(TimerSpec(target: target, seconds: seconds))
                     close()
                 }

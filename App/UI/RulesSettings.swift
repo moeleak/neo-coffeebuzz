@@ -4,18 +4,28 @@ struct RulesSettings: View {
     @Bindable var settings: Settings
     let engine: RuleEngine
     @State private var editing: Rule?
+    @State private var selection: Rule.ID?
 
     var body: some View {
         VStack(spacing: 0) {
-            List {
+            List(selection: $selection) {
                 ForEach(settings.rules) { rule in
                     RuleRow(settings: settings, rule: rule, isActive: isActive(rule)) {
                         editing = rule
                     } delete: {
-                        settings.rules.removeAll { $0.id == rule.id }
+                        delete([rule.id])
                     }
                 }
                 .onMove { settings.rules.move(fromOffsets: $0, toOffset: $1) }
+            }
+            // The primary action is a double-click. A tap gesture for that would keep rows from being dragged.
+            .contextMenu(forSelectionType: Rule.ID.self) { ids in
+                if !ids.isEmpty {
+                    Button("Edit…") { edit(ids) }
+                    Button("Delete") { delete(ids) }
+                }
+            } primaryAction: { ids in
+                edit(ids)
             }
             .overlay {
                 if settings.rules.isEmpty {
@@ -26,7 +36,7 @@ struct RulesSettings: View {
             }
             Divider()
             HStack {
-                Text("Where several apply at once, the first in the list wins.")
+                Text("Where several start to apply at once, the first in the list wins.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
                 Spacer()
@@ -45,6 +55,10 @@ struct RulesSettings: View {
     private func isActive(_ rule: Rule) -> Bool {
         !rule.conditions.isEmpty && engine.holding[rule.id] != nil
     }
+
+    private func edit(_ ids: Set<Rule.ID>) { editing = settings.rules.first { ids.contains($0.id) } }
+
+    private func delete(_ ids: Set<Rule.ID>) { settings.rules.removeAll { ids.contains($0.id) } }
 
     private func save(_ rule: Rule) {
         if let index = settings.rules.firstIndex(where: { $0.id == rule.id }) {
@@ -109,8 +123,6 @@ private struct RuleRow: View {
             .buttonStyle(.borderless)
         }
         .padding(.vertical, 6)
-        .contentShape(.rect)
-        .onTapGesture(count: 2, perform: edit)
     }
 
     private var action: String {
