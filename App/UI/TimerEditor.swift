@@ -13,8 +13,12 @@ struct DurationFields: View {
     }
 
     private func part(_ unit: Int, limit: Int) -> Binding<Int> {
-        let get = { unit == 3600 ? seconds / 3600 : seconds / unit % 60 }
-        return Binding(get: get) { seconds += (min(max($0, 0), limit) - get()) * unit }
+        Binding {
+            unit == 3600 ? seconds / 3600 : seconds / unit % 60
+        } set: { new in
+            let old = unit == 3600 ? seconds / 3600 : seconds / unit % 60
+            seconds += (min(max(new, 0), limit) - old) * unit
+        }
     }
 
     private func field(_ unit: String, _ value: Binding<Int>, _ name: String) -> some View {

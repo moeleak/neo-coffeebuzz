@@ -1,24 +1,27 @@
 import AppKit
 
-/// A menu item that runs a closure.
-final class ActionItem: NSMenuItem {
-    private let handler: () -> Void
+/// Runs a closure for a menu item, which keeps it as its represented object.
+private final class ActionTarget: NSObject {
+    let handler: () -> Void
 
-    init(_ title: String, key: String = "", image: NSImage? = nil, handler: @escaping () -> Void) {
-        self.handler = handler
-        super.init(title: title, action: #selector(run), keyEquivalent: key)
-        target = self
-        self.image = image
-        keepImageVisible()
-    }
+    init(handler: @escaping () -> Void) { self.handler = handler }
 
-    @available(*, unavailable)
-    required init(coder: NSCoder) { fatalError() }
-
-    @objc private func run() { handler() }
+    @objc func run() { handler() }
 }
 
 extension NSMenuItem {
+    static func action(
+        _ title: String, key: String = "", image: NSImage? = nil, handler: @escaping () -> Void
+    ) -> NSMenuItem {
+        let target = ActionTarget(handler: handler)
+        let item = NSMenuItem(title: title, action: #selector(ActionTarget.run), keyEquivalent: key)
+        item.target = target
+        item.representedObject = target
+        item.image = image
+        item.keepImageVisible()
+        return item
+    }
+
     /// macOS 27 hides menu images by default; here they identify the modes.
     func keepImageVisible() {
         if #available(macOS 27, *) { preferredImageVisibility = .visible }
@@ -71,10 +74,10 @@ final class MenuFactory: NSObject, NSMenuDelegate {
         menu.addItem(.separator())
         addTimer(to: menu)
         menu.addItem(.separator())
-        menu.addItem(ActionItem("About Neo Coffee Buzz") { [delegate] in delegate.showAbout() })
-        menu.addItem(ActionItem("Settings…", key: ",") { [delegate] in delegate.showSettings() })
+        menu.addItem(NSMenuItem.action("About Neo Coffee Buzz") { [delegate] in delegate.showAbout() })
+        menu.addItem(NSMenuItem.action("Settings…", key: ",") { [delegate] in delegate.showSettings() })
         menu.addItem(.separator())
-        menu.addItem(ActionItem("Quit Neo Coffee Buzz", key: "q") { NSApp.terminate(nil) })
+        menu.addItem(NSMenuItem.action("Quit Neo Coffee Buzz", key: "q") { NSApp.terminate(nil) })
     }
 
     // MARK: Dock
@@ -92,7 +95,7 @@ final class MenuFactory: NSObject, NSMenuDelegate {
 
     private func addModes(to menu: NSMenu) {
         for mode in Mode.allCases.reversed() {
-            let item = ActionItem(settings.name(mode), image: mode.image) { [controller] in controller.setMode(mode) }
+            let item = NSMenuItem.action(settings.name(mode), image: mode.image) { [controller] in controller.setMode(mode) }
             item.state = controller.mode == mode ? .on : .off
             menu.addItem(item)
         }
@@ -115,8 +118,8 @@ final class MenuFactory: NSObject, NSMenuDelegate {
         set.submenu = makeTimerMenu()
         menu.addItem(set)
 
-        let pause = ActionItem(timer?.isPaused == true ? "Resume Timer" : "Pause Timer") { [controller] in controller.togglePause() }
-        let stop = ActionItem("Stop Timer") { [controller] in controller.stopTimer() }
+        let pause = NSMenuItem.action(timer?.isPaused == true ? "Resume Timer" : "Pause Timer") { [controller] in controller.togglePause() }
+        let stop = NSMenuItem.action("Stop Timer") { [controller] in controller.stopTimer() }
         for item in [pause, stop] {
             item.isEnabled = timer != nil
             menu.addItem(item)
@@ -127,11 +130,11 @@ final class MenuFactory: NSObject, NSMenuDelegate {
         let menu = NSMenu()
         menu.autoenablesItems = false
         for spec in settings.recentTimers {
-            menu.addItem(ActionItem(DurationText.full(spec.seconds), image: spec.target.image) { [controller] in
+            menu.addItem(NSMenuItem.action(DurationText.full(spec.seconds), image: spec.target.image) { [controller] in
                 controller.startTimer(spec)
             })
         }
-        menu.addItem(ActionItem("Custom…") { [delegate] in delegate.showCustomTimer() })
+        menu.addItem(NSMenuItem.action("Custom…") { [delegate] in delegate.showCustomTimer() })
         for target in TimerSpec.presetTargets {
             menu.addItem(.separator())
             let header = NSMenuItem(title: "Switch to \(settings.name(target)) in…", action: nil, keyEquivalent: "")
@@ -140,7 +143,7 @@ final class MenuFactory: NSObject, NSMenuDelegate {
             header.isEnabled = false
             menu.addItem(header)
             for seconds in TimerSpec.presetSeconds {
-                menu.addItem(ActionItem(DurationText.full(seconds)) { [controller] in
+                menu.addItem(NSMenuItem.action(DurationText.full(seconds)) { [controller] in
                     controller.startTimer(TimerSpec(target: target, seconds: seconds))
                 })
             }
@@ -167,9 +170,9 @@ final class MenuFactory: NSObject, NSMenuDelegate {
         }
 
         _ = add("Neo Coffee Buzz", [
-            ActionItem("About Neo Coffee Buzz") { [delegate] in delegate.showAbout() },
+            NSMenuItem.action("About Neo Coffee Buzz") { [delegate] in delegate.showAbout() },
             .separator(),
-            ActionItem("Settings…", key: ",") { [delegate] in delegate.showSettings() },
+            NSMenuItem.action("Settings…", key: ",") { [delegate] in delegate.showSettings() },
             .separator(),
             system("Hide Neo Coffee Buzz", #selector(NSApplication.hide(_:)), "h"),
             system("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
@@ -187,8 +190,8 @@ final class MenuFactory: NSObject, NSMenuDelegate {
             system("Close", #selector(NSWindow.performClose(_:)), "w"),
             system("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
             .separator(),
-            ActionItem("Show Main Window", key: "0") { [delegate] in delegate.showMainWindow() },
-            ActionItem("Toggle Mini Window", key: "M") { [delegate] in delegate.toggleMiniWindow() },
+            NSMenuItem.action("Show Main Window", key: "0") { [delegate] in delegate.showMainWindow() },
+            NSMenuItem.action("Toggle Mini Window", key: "M") { [delegate] in delegate.toggleMiniWindow() },
         ])
         return main
     }
