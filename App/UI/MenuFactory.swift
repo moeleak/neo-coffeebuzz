@@ -24,7 +24,9 @@ extension NSMenuItem {
 
     /// macOS 27 hides menu images by default; here they identify the modes.
     func keepImageVisible() {
+        #if compiler(>=6.4) // the macOS 27 SDK
         if #available(macOS 27, *) { preferredImageVisibility = .visible }
+        #endif
     }
 }
 

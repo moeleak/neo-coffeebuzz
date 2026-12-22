@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    name: Build and unit tests
+    name: Build the app
     runs-on: xcode-27
     timeout-minutes: 20
     steps:
@@ -36,27 +36,28 @@ jobs:
         with:
           name: icon
           path: icon.png
-      - name: Unit tests
-        run: |
-          xcodebuild test -project NeoCoffeeBuzz.xcodeproj -scheme NeoCoffeeBuzz \
-            -destination 'platform=macOS' -only-testing:NeoCoffeeBuzzTests -derivedDataPath build
 
-  ui:
-    name: UI tests
-    runs-on: xcode-27
+  test:
+    name: Tests on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, xcode-27]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v6
-      - run: |
+      - name: Unit and UI tests
+        run: |
           xcodebuild test -project NeoCoffeeBuzz.xcodeproj -scheme NeoCoffeeBuzz \
-            -destination 'platform=macOS' -only-testing:NeoCoffeeBuzzUITests -resultBundlePath ui.xcresult
+            -destination 'platform=macOS' -resultBundlePath tests.xcresult
       - name: Export screenshots
         if: always()
-        run: xcrun xcresulttool export attachments --path ui.xcresult --output-path shots
+        run: xcrun xcresulttool export attachments --path tests.xcresult --output-path shots
       - uses: actions/upload-artifact@v5
         if: always()
         with:
-          name: screenshots-ui
+          name: screenshots-tests-${{ matrix.os }}
           path: shots
 
   smoke:
@@ -79,5 +80,5 @@ jobs:
       - uses: actions/upload-artifact@v5
         if: always()
         with:
-          name: screenshots-${{ matrix.os }}
+          name: screenshots-smoke-${{ matrix.os }}
           path: shots
