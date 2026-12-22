@@ -6,6 +6,15 @@ This is an independent project, not affiliated with the original; its code and a
 
 Requires macOS 15 or later, on Apple silicon or Intel.
 
+## Install
+
+Download `NeoCoffeeBuzz.zip` from the [latest release](https://github.com/moeleak/neo-coffeebuzz/releases/latest),
+unzip it, and move the app to Applications. It is not notarized, so allow it once with:
+
+```sh
+xattr -d com.apple.quarantine "/Applications/Neo Coffee Buzz.app"
+```
+
 ## Features
 
 - **Buzz Mode** keeps the Mac and its display awake, **Doze Mode** lets only the display sleep, and **Off** does neither.
@@ -28,9 +37,3 @@ Where the original's behavior is not documented:
 ## Building
 
 Open `NeoCoffeeBuzz.xcodeproj` in Xcode 27 and run it.
-
-Builds from CI are not notarized. After unzipping one, allow it with:
-
-```sh
-xattr -d com.apple.quarantine "Neo Coffee Buzz.app"
-```
