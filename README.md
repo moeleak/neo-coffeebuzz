@@ -25,21 +25,40 @@ xattr -d com.apple.quarantine "/Applications/Neo Coffee Buzz.app"
 - **Buzz Mode** keeps the Mac and its display awake, **Doze Mode** lets only the display sleep, and **Off** does neither.
 - Control it from the menu bar, a window, or both, and from the Dock icon. The green button turns the window into a floating Mini Window.
 - A timer switches mode after a preset or custom time. It can be paused, shown in the menu bar, and the last three are remembered.
-- Rules switch mode, at once or after a delay: at startup, when the power adapter is connected or disconnected, when the battery is low, or when another app opens, quits, or comes to or leaves the front.
+- [Rules](#rules) switch mode by themselves, for example to Buzz Mode while Keynote runs, or while a network is connected and the battery is at least 20%.
 - Safety Auto-Shutoff moves from Buzz Mode to Doze Mode after 3 hours, or a time you choose, to reduce the risk of burn-in.
 
 <p align="center">
   <picture><source media="(prefers-color-scheme: dark)" srcset="Docs/menu-dark.png"><img src="Docs/menu-light.png" width="380" alt="The menu bar item with its countdown, and the open menu with the timer presets"></picture>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="Docs/rules-dark.png"><img src="Docs/rules-light.png" width="420" alt="Rules in Settings, for startup and for connecting and disconnecting the power adapter"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="Docs/rules-dark.png"><img src="Docs/rules-light.png" width="420" alt="Rules in Settings, for the network and battery, an app, and the power adapter"></picture>
 </p>
 
 Like the original, it cannot prevent sleep that you ask for with the Sleep command or by closing the lid.
+
+## Rules
+
+A rule runs at the moment when all of its conditions come to hold, which includes the opening of the app:
+
+| Condition | |
+|---|---|
+| Power | is the power adapter, or the battery |
+| Battery | is at least, or below, a percentage |
+| Network | is connected, not connected, Wi-Fi, or wired |
+| App | is running, not running, in front, or not in front |
+| External display | is connected, or not connected |
+
+- It switches mode at once or after a delay. A delay is cancelled if the conditions stop holding.
+- Once they no longer hold, it does nothing, restores the previous mode, or switches to one you choose. If you have changed the mode yourself in the meantime, it leaves that alone.
+- Where several rules start to apply at once, the first in the list wins. Drag them to change the order.
+- A rule with no conditions runs only when the app opens.
+- A change of network counts after 5 seconds, so that waking up or changing networks does not set off rules. A network that is connected may still have no internet access.
 
 ## Choices of this remake
 
 Where the original's behavior is not documented:
 
-- The mode at launch is Off, unless a startup rule says otherwise.
+- The mode at launch is Off, unless a rule says otherwise.
+- Rules are built from conditions, where the original has one event for each.
 - Right-clicking the menu bar item goes from Off to Doze Mode to Buzz Mode. On macOS 27 the system runs the menu and this is not available.
 - The plain mode names are “Keep Display Awake” and “Keep Mac Awake”.
 - Settings of the original app are not imported.
