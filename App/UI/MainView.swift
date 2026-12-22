@@ -15,39 +15,103 @@ struct ModePicker: View {
     let controller: ModeController
     var compact = false
 
-    var body: some View {
-        if #available(macOS 26, *) {
-            segments.glassEffect(.regular.tint(controller.mode.color.opacity(0.25)), in: .capsule)
-        } else {
-            segments.background(controller.mode.color.opacity(0.18), in: .capsule)
-        }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private let spacing: CGFloat = 2
+    private var segment: CGSize {
+        compact ? CGSize(width: 42, height: 26) : CGSize(width: 64, height: 38)
     }
 
-    private var segments: some View {
-        HStack(spacing: 2) {
+    var body: some View {
+        buttons
+            .background {
+                ZStack {
+                    thumb(GlassSurface(color: controller.mode.color))
+                    // Each icon turns white just where the thumb covers it.
+                    icons.mask {
+                        Rectangle()
+                            .overlay { thumb(MaskSurface()).blendMode(.destinationOut) }
+                            .compositingGroup()
+                    }
+                    icons.foregroundStyle(.white).mask { thumb(MaskSurface()) }
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+            .padding(3)
+            .background(controller.mode.color.opacity(0.2), in: .capsule)
+            .animation(
+                reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.45, bounce: 0.25),
+                value: controller.mode)
+    }
+
+    private var buttons: some View {
+        HStack(spacing: spacing) {
             ForEach(Mode.allCases) { mode in
-                let selected = controller.mode == mode
                 Button {
                     controller.setMode(mode)
                 } label: {
-                    Image(mode.imageName)
-                        .resizable()
-                        .frame(width: compact ? 18 : 24, height: compact ? 18 : 24)
-                        .foregroundStyle(selected ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
-                        .frame(width: compact ? 42 : 64, height: compact ? 26 : 38)
-                        .background(selected ? mode.color : .clear, in: .capsule)
+                    Color.clear
+                        .frame(width: segment.width, height: segment.height)
                         .contentShape(.capsule)
                 }
                 .buttonStyle(.plain)
                 .help(settings.name(mode))
                 .accessibilityLabel(settings.name(mode))
-                .accessibilityAddTraits(selected ? .isSelected : [])
+                .accessibilityAddTraits(controller.mode == mode ? .isSelected : [])
                 .accessibilityIdentifier("mode-\(mode.rawValue)")
             }
         }
-        .padding(3)
-        .animation(.snappy(duration: 0.2), value: controller.mode)
     }
+
+    private var icons: some View {
+        HStack(spacing: spacing) {
+            ForEach(Mode.allCases) { mode in
+                Image(mode.imageName)
+                    .resizable()
+                    .frame(width: compact ? 18 : 24, height: compact ? 18 : 24)
+                    .frame(width: segment.width, height: segment.height)
+            }
+        }
+    }
+
+    /// A single piece that slides to the selected mode, stretching on the way like a drop.
+    private func thumb(_ surface: some ViewModifier) -> some View {
+        let index = CGFloat(Mode.allCases.firstIndex(of: controller.mode) ?? 0)
+        return Color.clear
+            .keyframeAnimator(initialValue: CGFloat(0), trigger: controller.mode) { view, stretch in
+                view
+                    .frame(width: segment.width * (1 + stretch), height: segment.height * (1 - stretch * 0.6))
+                    .modifier(surface)
+            } keyframes: { _ in
+                KeyframeTrack {
+                    CubicKeyframe(0.25, duration: 0.14)
+                    SpringKeyframe(0, duration: 0.45, spring: .bouncy)
+                }
+            }
+            .frame(width: segment.width, height: segment.height)
+            // From the middle of the three.
+            .offset(x: (index - 1) * (segment.width + spacing))
+            // A new identity per mode fades between the places instead of moving.
+            .id(reduceMotion ? controller.mode : .off)
+            .transition(.opacity)
+    }
+}
+
+private struct GlassSurface: ViewModifier {
+    let color: Color
+
+    func body(content: Content) -> some View {
+        if #available(macOS 26, *) {
+            content.glassEffect(.regular.tint(color), in: .capsule)
+        } else {
+            content.background(color, in: .capsule)
+        }
+    }
+}
+
+private struct MaskSurface: ViewModifier {
+    func body(content: Content) -> some View { content.background(.black, in: .capsule) }
 }
 
 struct MainView: View {
@@ -66,6 +130,8 @@ struct MainView: View {
                 Text(settings.name(controller.mode)).font(.headline)
                 Text(controller.mode.summary).foregroundStyle(.secondary)
             }
+            .contentTransition(.opacity)
+            .animation(.smooth(duration: 0.3), value: controller.mode)
             Divider()
             if let timer = controller.timer {
                 Label {
