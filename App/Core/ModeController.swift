@@ -4,7 +4,8 @@ import Observation
 /// What caused a change, which decides what the user is told about it.
 enum ChangeSource: Equatable {
     case user
-    case timer
+    /// With the rule that started the timer, if not the user.
+    case timer(rule: UUID?)
     case rule(String)
     case safety
 }
@@ -12,7 +13,12 @@ enum ChangeSource: Equatable {
 /// The only place that changes the mode and runs the timer.
 @Observable
 final class ModeController {
+    /// After waking up, how long a rule's delay goes on at least. By then
+    /// `SystemMonitor` knows whether the conditions still hold.
+    private static let wakeGrace: TimeInterval = 10
+
     private(set) var mode: Mode = .off
+    /// The timer that runs out next, which is the one to show, pause and stop.
     private(set) var timer: BuzzTimer?
     /// Updated every second while a timer runs, for the countdown displays.
     private(set) var now: TimeInterval
@@ -20,12 +26,14 @@ final class ModeController {
     /// Called with a title and a body when there is something to tell the user.
     @ObservationIgnored var notify: (_ title: String, _ body: String, _ source: ChangeSource) -> Void = { _, _, _ in }
 
-    /// Called before the user or a timer switches the mode, with the rule that started the timer.
-    @ObservationIgnored var willSwitch: (_ rule: UUID?) -> Void = { _ in }
+    /// Called before the mode is set.
+    @ObservationIgnored var willSwitch: (_ source: ChangeSource) -> Void = { _ in }
 
     @ObservationIgnored private let settings: Settings
     @ObservationIgnored private let blocker: SleepBlocking
     @ObservationIgnored private let clock: () -> TimeInterval
+    /// At most one of the user's, and one for each rule with a delay.
+    @ObservationIgnored private var timers: [BuzzTimer] = []
     @ObservationIgnored private var buzzStart: TimeInterval?
     @ObservationIgnored private var wakeup: Timer?
     @ObservationIgnored private var activity: NSObjectProtocol?
@@ -40,7 +48,7 @@ final class ModeController {
     var remaining: TimeInterval? { timer?.remaining(at: now) }
 
     func setMode(_ newMode: Mode, source: ChangeSource = .user) {
-        if source == .user { willSwitch(nil) }
+        willSwitch(source)
         let changed = newMode != mode
         mode = newMode
         blocker.apply(newMode)
@@ -66,7 +74,9 @@ final class ModeController {
     func startTimer(_ spec: TimerSpec, source: ChangeSource = .user, rule: UUID? = nil) {
         guard spec.seconds > 0 else { return }
         now = clock()
-        timer = BuzzTimer(spec: spec, rule: rule, now: now)
+        // The user's replaces all others, while a rule's runs beside them.
+        timers.removeAll { source == .user || $0.rule == rule }
+        timers.append(BuzzTimer(spec: spec, rule: rule, now: now))
         if source == .user { settings.addRecent(spec) }
         reschedule()
         if case .rule(let title) = source {
@@ -75,28 +85,45 @@ final class ModeController {
     }
 
     func stopTimer() {
-        timer = nil
+        if let timer { stopTimer(of: timer.rule) }
+    }
+
+    func stopTimer(of rule: UUID?) {
+        timers.removeAll { $0.rule == rule }
         reschedule()
     }
 
     func togglePause() {
         now = clock()
-        if timer?.isPaused == true { timer?.resume(at: now) } else { timer?.pause(at: now) }
+        guard let index = timers.firstIndex(where: { $0 == timer }) else { return }
+        if timers[index].isPaused { timers[index].resume(at: now) } else { timers[index].pause(at: now) }
         reschedule()
     }
 
     /// Acts on whatever is due. Also called on wake and when settings change.
     func update() {
+        let last = now
         now = clock()
-        if let timer, let deadline = timer.deadline, deadline <= now {
-            self.timer = nil
-            willSwitch(timer.rule)
-            setMode(timer.spec.target, source: .timer)
+        // While a timer runs this is called every second, so the Mac has been asleep.
+        if now - last > 3 {
+            for index in timers.indices where timers[index].rule != nil {
+                timers[index].postpone(to: now + Self.wakeGrace)
+            }
+        }
+        while let due {
+            timers.removeAll { $0.rule == due.rule }
+            setMode(due.spec.target, source: .timer(rule: due.rule))
         }
         if let deadline = safetyDeadline, deadline <= now {
             setMode(.doze, source: .safety)
         }
         reschedule()
+    }
+
+    /// The earliest first. Of those due together, the last to be started has the last word.
+    private var due: BuzzTimer? {
+        timers.filter { ($0.deadline ?? .infinity) <= now }
+            .min { ($0.deadline ?? 0) < ($1.deadline ?? 0) }
     }
 
     private var safetyDeadline: TimeInterval? {
@@ -109,11 +136,13 @@ final class ModeController {
         wakeup = nil
 
         let current = clock()
-        let running = timer?.deadline
+        let next = timers.min { $0.remaining(at: current) < $1.remaining(at: current) }
+        if next != timer { timer = next }
+
         var delays: [TimeInterval] = []
-        if let running {
+        if let deadline = timers.compactMap(\.deadline).min() {
             // Fire just after the displayed second changes.
-            let left = max(0, running - current)
+            let left = max(0, deadline - current)
             delays.append(left.truncatingRemainder(dividingBy: 1) + 0.005)
         }
         if let safetyDeadline { delays.append(max(0, safetyDeadline - current) + 0.005) }

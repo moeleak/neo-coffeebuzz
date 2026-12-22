@@ -47,11 +47,11 @@ A rule runs at the moment when all of its conditions come to hold, which include
 | App | is running, not running, in front, or not in front |
 | External display | is connected, or not connected |
 
-- It switches mode at once or after a delay. A delay is cancelled if the conditions stop holding.
-- Once they no longer hold, it does nothing, restores the previous mode, or switches to one you choose. If you have changed the mode yourself in the meantime, it leaves that alone.
-- Where several rules start to apply at once, the first in the list wins. Drag them to change the order.
+- It switches mode at once or after a delay. A delay is cancelled if the conditions stop holding. Several can run side by side, and the one that ends first is shown. Starting a timer yourself replaces them.
+- Once they no longer hold, it does nothing, restores the previous mode, or switches to one you choose. If you have changed the mode yourself in the meantime, it leaves that alone. It never goes back to Buzz Mode after a Safety Auto-Shutoff.
+- Where several rules start to apply at once, the first in the list wins. After that, the latest to start does. Drag them to change the order.
 - A rule with no conditions runs only when the app opens.
-- A change of network counts after 5 seconds, so that waking up or changing networks does not set off rules. A network that is connected may still have no internet access.
+- A change of network or external display counts after 5 seconds, so that waking up or changing networks does not set off rules. An external display that has gone to sleep still counts as connected. A network that is connected may still have no internet access.
 
 ## Choices of this remake
 

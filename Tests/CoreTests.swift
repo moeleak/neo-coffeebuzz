@@ -150,6 +150,14 @@ final class CoreTests {
 
     // MARK: Rules
 
+    /// With the Mac awake, as the timers then tick every second.
+    private func wait(_ seconds: Int) {
+        for _ in 0..<seconds {
+            time += 1
+            controller.update()
+        }
+    }
+
     private lazy var engine = RuleEngine(settings: settings, controller: controller)
     private let offline = SystemState(onAdapter: true, battery: 50)
     private let online = SystemState(onAdapter: true, battery: 50, network: .init(isOnline: true))
@@ -245,11 +253,75 @@ final class CoreTests {
         settings.rules = [Rule(conditions: [isOnline], target: .buzz, delay: 60, ending: .restore)]
         controller.setMode(.doze)
         engine.update(online)
-        time += 60
-        controller.update()
+        wait(60)
         #expect(controller.mode == .buzz)
         engine.update(offline)
         #expect(controller.mode == .doze)
+    }
+
+    @Test func delayRunsBesideTheTimerOfTheUser() {
+        settings.rules = [Rule(conditions: [isOnline], target: .doze, delay: 60)]
+        controller.setMode(.buzz)
+        controller.startTimer(TimerSpec(target: .off, seconds: 100))
+        engine.update(online)
+        #expect(controller.timer?.spec.target == .doze)
+        wait(10)
+        engine.update(offline)
+        #expect(controller.timer?.spec.target == .off)
+        #expect(controller.remaining == 90)
+        engine.update(online)
+        wait(60)
+        #expect(controller.mode == .doze)
+        wait(30)
+        #expect(controller.mode == .off)
+        #expect(controller.timer == nil)
+    }
+
+    @Test func delaysRunSideBySideAndTheFirstRuleWinsATie() {
+        settings.rules = [
+            Rule(conditions: [isOnline], target: .off, delay: 60),
+            Rule(conditions: [isOnline], target: .doze, delay: 30),
+            Rule(conditions: [isOnline], target: .buzz, delay: 60),
+        ]
+        engine.update(online)
+        #expect(controller.remaining == 30)
+        wait(30)
+        #expect(controller.mode == .doze)
+        #expect(controller.remaining == 30)
+        wait(30)
+        #expect(controller.mode == .off)
+        #expect(controller.timer == nil)
+    }
+
+    @Test func pausingAndStoppingActOnTheTimerThatIsShown() {
+        settings.rules = [Rule(conditions: [isOnline], target: .doze, delay: 60)]
+        controller.startTimer(TimerSpec(target: .buzz, seconds: 100))
+        engine.update(online)
+        controller.togglePause()
+        #expect(controller.timer?.isPaused == true)
+        wait(20)
+        #expect(controller.remaining == 60)
+        controller.stopTimer()
+        #expect(controller.timer?.spec.target == .buzz)
+        #expect(controller.remaining == 80)
+    }
+
+    @Test func delayThatRanOutDuringSleepWaitsForTheConditions() {
+        let docked = SystemState(hasExternalDisplay: true)
+        settings.rules = [Rule(conditions: [.display(.connected)], target: .buzz, delay: 60)]
+        engine.update(docked)
+        time += 3600
+        controller.update()
+        #expect(controller.mode == .off)
+        #expect(controller.remaining == 10)
+        engine.update(SystemState())
+        #expect(controller.timer == nil)
+
+        engine.update(docked)
+        time += 3600
+        controller.update()
+        wait(10)
+        #expect(controller.mode == .buzz)
     }
 
     @Test func endingCanSwitchToAnotherMode() {
@@ -281,6 +353,54 @@ final class CoreTests {
         time += TimeInterval(Settings.defaultSafety)
         controller.update()
         #expect(controller.mode == .doze)
+        engine.update(offline)
+        #expect(controller.mode == .off)
+        // Buzz Mode, however, stays off once it has been shut off.
+        controller.setMode(.buzz)
+        engine.update(online)
+        time += TimeInterval(Settings.defaultSafety)
+        controller.update()
+        engine.update(offline)
+        #expect(controller.mode == .doze)
+    }
+
+    @Test func ruleThatDoesNothingAtTheEndLeavesTheEndingsOfOthers() {
+        settings.rules = [
+            Rule(conditions: [isOnline], target: .buzz, ending: .restore),
+            Rule(conditions: [.power(.battery)], target: .buzz),
+        ]
+        engine.update(online)
+        var unplugged = online
+        unplugged.onAdapter = false
+        engine.update(unplugged)
+        engine.update(online)
+        #expect(controller.mode == .buzz)
+        engine.update(offline)
+        #expect(controller.mode == .off)
+    }
+
+    @Test func ofRulesThatEndTogetherTheOneInChargeDecides() {
+        settings.rules = [
+            Rule(conditions: [isOnline], target: .buzz, ending: .switchTo(.doze)),
+            Rule(conditions: [isOnline], target: .doze, ending: .switchTo(.off)),
+        ]
+        engine.update(online)
+        engine.update(offline)
+        #expect(controller.mode == .doze)
+    }
+
+    @Test func editingAnEarlierRuleKeepsWhatToGoBackTo() {
+        settings.rules = [
+            Rule(conditions: [isOnline], target: .buzz, ending: .restore),
+            Rule(conditions: [.battery(.below, percent: 20)], target: .doze, ending: .restore),
+        ]
+        engine.update(online)
+        engine.update(onlineAndLow)
+        settings.rules[0].conditions.append(.power(.adapter))
+        engine.rulesChanged()
+        #expect(controller.mode == .buzz)
+        engine.update(online)
+        #expect(controller.mode == .buzz)
         engine.update(offline)
         #expect(controller.mode == .off)
     }
