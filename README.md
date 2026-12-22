@@ -6,6 +6,11 @@ This is an independent project, not affiliated with the original; its code and a
 
 Requires macOS 15 or later, on Apple silicon or Intel.
 
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="Docs/window-dark.png"><img src="Docs/window-light.png" width="462" alt="The main window in Buzz Mode, with a timer that switches to Off"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="Docs/mini-dark.png"><img src="Docs/mini-light.png" width="272" alt="The Mini Window in Doze Mode, with a timer"></picture>
+</p>
+
 ## Install
 
 Download `NeoCoffeeBuzz.zip` from the [latest release](https://github.com/moeleak/neo-coffeebuzz/releases/latest),
@@ -22,6 +27,11 @@ xattr -d com.apple.quarantine "/Applications/Neo Coffee Buzz.app"
 - A timer switches mode after a preset or custom time. It can be paused, shown in the menu bar, and the last three are remembered.
 - Rules switch mode, at once or after a delay: at startup, when the power adapter is connected or disconnected, when the battery is low, or when another app opens, quits, or comes to or leaves the front.
 - Safety Auto-Shutoff moves from Buzz Mode to Doze Mode after 3 hours, or a time you choose, to reduce the risk of burn-in.
+
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="Docs/menu-dark.png"><img src="Docs/menu-light.png" width="380" alt="The menu bar item with its countdown, and the open menu with the timer presets"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="Docs/rules-dark.png"><img src="Docs/rules-light.png" width="420" alt="Rules in Settings, for startup and for connecting and disconnecting the power adapter"></picture>
+</p>
 
 Like the original, it cannot prevent sleep that you ask for with the Sleep command or by closing the lid.
 
