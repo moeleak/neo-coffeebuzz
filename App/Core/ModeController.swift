@@ -20,6 +20,9 @@ final class ModeController {
     /// Called with a title and a body when there is something to tell the user.
     @ObservationIgnored var notify: (_ title: String, _ body: String, _ source: ChangeSource) -> Void = { _, _, _ in }
 
+    /// Called before the user or a timer switches the mode, with the rule that started the timer.
+    @ObservationIgnored var willSwitch: (_ rule: UUID?) -> Void = { _ in }
+
     @ObservationIgnored private let settings: Settings
     @ObservationIgnored private let blocker: SleepBlocking
     @ObservationIgnored private let clock: () -> TimeInterval
@@ -37,6 +40,7 @@ final class ModeController {
     var remaining: TimeInterval? { timer?.remaining(at: now) }
 
     func setMode(_ newMode: Mode, source: ChangeSource = .user) {
+        if source == .user { willSwitch(nil) }
         let changed = newMode != mode
         mode = newMode
         blocker.apply(newMode)
@@ -59,10 +63,10 @@ final class ModeController {
         }
     }
 
-    func startTimer(_ spec: TimerSpec, source: ChangeSource = .user) {
+    func startTimer(_ spec: TimerSpec, source: ChangeSource = .user, rule: UUID? = nil) {
         guard spec.seconds > 0 else { return }
         now = clock()
-        timer = BuzzTimer(spec: spec, now: now)
+        timer = BuzzTimer(spec: spec, rule: rule, now: now)
         if source == .user { settings.addRecent(spec) }
         reschedule()
         if case .rule(let title) = source {
@@ -86,6 +90,7 @@ final class ModeController {
         now = clock()
         if let timer, let deadline = timer.deadline, deadline <= now {
             self.timer = nil
+            willSwitch(timer.rule)
             setMode(timer.spec.target, source: .timer)
         }
         if let deadline = safetyDeadline, deadline <= now {

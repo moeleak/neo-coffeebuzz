@@ -8,7 +8,8 @@ final class ScreenTests: XCTestCase {
     private func launch(_ arguments: [String]) {
         continueAfterFailure = true
         app = XCUIApplication()
-        app.launchArguments = arguments + ["-ApplePersistenceIgnoreState", "YES"]
+        // The rules are JSON, here an empty list.
+        app.launchArguments = arguments + ["-ApplePersistenceIgnoreState", "YES", "-rules", "<5b5d>"]
         app.launch()
     }
 
@@ -125,9 +126,41 @@ final class ScreenTests: XCTestCase {
         XCTAssertTrue(rules.waitForExistence(timeout: 5))
         capture("settings-general")
         rules.click()
-        app.buttons["Add Other App rule"].click()
-        app.buttons["Add Startup rule"].click()
+        XCTAssertTrue(app.staticTexts["No Rules"].waitForExistence(timeout: 5))
+        capture("settings-no-rules")
+
+        app.buttons["Add Rule…"].click()
+        let editor = app.sheets.firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        capture("rule-editor-empty")
+        for kind in ["Network", "Battery"] {
+            editor.descendants(matching: .any)["add-condition"].firstMatch.click()
+            app.menuItems[kind].firstMatch.click()
+        }
+        Thread.sleep(forTimeInterval: 1)
+        capture("rule-editor")
+        editor.buttons["Done"].click()
+        XCTAssertTrue(app.staticTexts["When a network is connected and the battery is at least 20%"].waitForExistence(timeout: 5))
         Thread.sleep(forTimeInterval: 1)
         capture("settings-rules")
+
+        // This Mac has no battery, so the rule comes to hold when that condition goes.
+        let window = app.windows["Neo Coffee Buzz"]
+        XCTAssertTrue(window.staticTexts["Off"].exists)
+        app.buttons["Edit Rule"].firstMatch.click()
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        editor.buttons["Remove Condition"].firstMatch.click()
+        editor.buttons["Cancel"].click()
+        XCTAssertTrue(window.staticTexts["Off"].exists)
+        app.buttons["Edit Rule"].firstMatch.click()
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        editor.buttons.matching(identifier: "Remove Condition").element(boundBy: 1).click()
+        editor.buttons["Done"].click()
+        XCTAssertTrue(app.staticTexts["When a network is connected"].waitForExistence(timeout: 5))
+        XCTAssertTrue(window.staticTexts["Buzz Mode"].waitForExistence(timeout: 5))
+        capture("settings-rule-active")
+
+        app.buttons["Delete Rule"].firstMatch.click()
+        XCTAssertTrue(app.staticTexts["No Rules"].waitForExistence(timeout: 5))
     }
 }

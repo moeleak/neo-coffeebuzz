@@ -18,10 +18,13 @@ struct BuzzTimer: Equatable {
     }
 
     let spec: TimerSpec
+    /// The rule that started it, if not the user.
+    let rule: UUID?
     private var state: State
 
-    init(spec: TimerSpec, now: TimeInterval) {
+    init(spec: TimerSpec, rule: UUID? = nil, now: TimeInterval) {
         self.spec = spec
+        self.rule = rule
         state = .running(deadline: now + TimeInterval(spec.seconds))
     }
 

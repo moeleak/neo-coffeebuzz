@@ -21,7 +21,7 @@ start() { # the rule's JSON, without its id
 
 expect() { # name, wanted number of system and display assertions
   local got
-  for _ in {1..20}; do
+  for _ in {1..40}; do
     got="$(held System) $(held Display)"
     [ "$got" = "$2 $3" ] && break
     sleep 0.5
@@ -41,19 +41,25 @@ stop() {
 sw_vers
 lipo -archs "$binary"
 
-start '"kind":"startup","target":"off","delay":0,"appEvent":"opens"'
-expect off 0 0; stop
-start '"kind":"startup","target":"doze","delay":0,"appEvent":"opens"'
-expect doze 1 0; stop
-start '"kind":"startup","target":"buzz","delay":0,"appEvent":"opens"'
-expect buzz 1 1; stop
+# conditions, target, delay, ending
+rule() { printf '"conditions":[%s],"target":"%s","delay":%s,"ending":{"%s":{}}' "$@"; }
 
-start '"kind":"startup","target":"buzz","delay":8,"appEvent":"opens"'
+for mode in "off 0 0" "doze 1 0" "buzz 1 1"; do
+  read -r name system display <<<"$mode"
+  start "$(rule "" "$name" 0 keep)"
+  expect "$name" "$system" "$display"; stop
+done
+
+start "$(rule "" buzz 8 keep)"
 expect timer-running 0 0
 expect timer-completed 1 1; stop
 
-start '"kind":"otherApp","target":"buzz","delay":0,"appEvent":"opens","app":{"bundleID":"com.apple.calculator","name":"Calculator"}'
+start "$(rule '{"app":{"_0":{"bundleID":"com.apple.calculator","name":"Calculator"},"_1":"running"}}' buzz 0 restore)"
 expect app-not-open 0 0
 open -a Calculator
-expect app-opened 1 1; stop
-killall Calculator || true
+expect app-opened 1 1
+killall Calculator
+expect app-quit 0 0; stop
+
+start "$(rule '{"network":{"_0":"online"}},{"display":{"_0":"connected"}}' doze 0 restore)"
+expect online 1 0; stop

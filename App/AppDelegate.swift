@@ -4,13 +4,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let settings = Settings()
     private lazy var controller = ModeController(settings: settings, blocker: PowerAssertions())
     private lazy var rules = RuleEngine(settings: settings, controller: controller)
-    private lazy var monitor = SystemMonitor { [weak self] in self?.rules.handle($0) }
+    private lazy var monitor = SystemMonitor { [weak self] in self?.rules.update($0) }
     private lazy var notifier = Notifier()
 
     private lazy var menus = MenuFactory(settings: settings, controller: controller, delegate: self)
     private lazy var statusItem = StatusItemController(settings: settings, controller: controller, menus: menus)
     private lazy var mainWindow = MainWindowController(settings: settings, controller: controller)
-    private lazy var settingsWindow = SettingsWindow.make(settings: settings)
+    private lazy var settingsWindow = SettingsWindow.make(settings: settings, rules: rules)
     private var welcomeWindow: NSWindow?
 
     /// Unit tests run inside the app and must not start it.
@@ -45,7 +45,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         notifier.requestPermission()
         observeChanges { [weak self] in self?.applyInterface() }
         monitor.start()
-        rules.handle(.startup)
+        observeChanges { [weak self] in
+            guard let self else { return }
+            _ = settings.rules
+            rulesNeedCheck()
+        }
     }
 
     private func applyInterface() {
@@ -66,7 +70,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         DispatchQueue.main.async { [controller] in controller.update() }
     }
 
-    @objc private func didWake() { controller.update() }
+    private func rulesNeedCheck() {
+        DispatchQueue.main.async { [rules] in rules.rulesChanged() }
+    }
+
+    @objc private func didWake() {
+        controller.update()
+        monitor.refresh()
+    }
 
     // MARK: Windows
 

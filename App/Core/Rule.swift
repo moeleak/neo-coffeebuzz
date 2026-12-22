@@ -1,112 +1,121 @@
 import Foundation
 
-enum AppEvent: String, Codable, CaseIterable, Identifiable {
-    case opens, quits, activates, deactivates
-
-    var id: Self { self }
-
-    var label: String {
-        switch self {
-        case .opens: "opens"
-        case .quits: "quits"
-        case .activates: "comes to the front"
-        case .deactivates: "leaves the front"
-        }
-    }
-
-    var pastTense: String {
-        switch self {
-        case .opens: "Opened"
-        case .quits: "Quit"
-        case .activates: "Is in Front"
-        case .deactivates: "Left the Front"
-        }
-    }
-}
-
 struct AppReference: Codable, Hashable {
     var bundleID: String
     var name: String
 }
 
-/// Something that happened, which rules may react to.
-enum SystemEvent: Equatable {
-    case startup
-    case powerConnected
-    case powerDisconnected
-    case lowBattery
-    case app(bundleID: String, AppEvent)
+/// Everything about the Mac that conditions look at.
+struct SystemState: Equatable {
+    struct Network: Equatable {
+        var isOnline = false
+        var hasWiFi = false
+        var hasWired = false
+    }
+
+    var onAdapter = false
+    /// Percent, or nil on a Mac with no battery.
+    var battery: Int?
+    var network = Network()
+    var hasExternalDisplay = false
+    var runningApps: Set<String> = []
+    var frontApp: String?
 }
 
+enum Condition: Codable, Hashable {
+    enum Power: String, Codable, CaseIterable { case adapter, battery }
+    enum Level: String, Codable, CaseIterable { case atLeast, below }
+    enum Network: String, Codable, CaseIterable { case online, offline, wifi, wired }
+    enum App: String, Codable, CaseIterable { case running, notRunning, inFront, notInFront }
+    enum Display: String, Codable, CaseIterable { case connected, disconnected }
+
+    case power(Power)
+    case battery(Level, percent: Int)
+    case network(Network)
+    case app(AppReference?, App)
+    case display(Display)
+
+    func holds(in state: SystemState) -> Bool {
+        switch self {
+        case .power(let power):
+            return state.onAdapter == (power == .adapter)
+        case .battery(let level, let percent):
+            guard let battery = state.battery else { return false }
+            return level == .atLeast ? battery >= percent : battery < percent
+        case .network(let network):
+            switch network {
+            case .online: return state.network.isOnline
+            case .offline: return !state.network.isOnline
+            case .wifi: return state.network.isOnline && state.network.hasWiFi
+            case .wired: return state.network.isOnline && state.network.hasWired
+            }
+        case .app(let app, let status):
+            guard let id = app?.bundleID else { return false }
+            switch status {
+            case .running: return state.runningApps.contains(id)
+            case .notRunning: return !state.runningApps.contains(id)
+            case .inFront: return state.frontApp == id
+            case .notInFront: return state.frontApp != id
+            }
+        case .display(let display):
+            return state.hasExternalDisplay == (display == .connected)
+        }
+    }
+
+    /// A clause that can follow "When".
+    var summary: String {
+        switch self {
+        case .power(.adapter): "the power adapter is connected"
+        case .power(.battery): "the Mac is on battery power"
+        case .battery(.atLeast, let percent): "the battery is at least \(percent)%"
+        case .battery(.below, let percent): "the battery is below \(percent)%"
+        case .network(.online): "a network is connected"
+        case .network(.offline): "no network is connected"
+        case .network(.wifi): "Wi-Fi is connected"
+        case .network(.wired): "a wired network is connected"
+        case .app(let app, .running): "\(Self.name(app)) is running"
+        case .app(let app, .notRunning): "\(Self.name(app)) is not running"
+        case .app(let app, .inFront): "\(Self.name(app)) is in front"
+        case .app(let app, .notInFront): "\(Self.name(app)) is not in front"
+        case .display(.connected): "an external display is connected"
+        case .display(.disconnected): "no external display is connected"
+        }
+    }
+
+    private static func name(_ app: AppReference?) -> String { app?.name ?? "an app" }
+
+    /// Whether everything has been chosen.
+    var isComplete: Bool {
+        if case .app(nil, _) = self { false } else { true }
+    }
+}
+
+/// Switches mode once all of its conditions hold.
 struct Rule: Codable, Identifiable, Hashable {
-    enum Kind: String, Codable, CaseIterable, Identifiable {
-        case startup, powerConnected, powerDisconnected, lowBattery, otherApp
-
-        var id: Self { self }
-
-        var title: String {
-            switch self {
-            case .startup: "Startup"
-            case .powerConnected: "Power Adapter Connected"
-            case .powerDisconnected: "Power Adapter Disconnected"
-            case .lowBattery: "Low Battery"
-            case .otherApp: "Other App"
-            }
-        }
-
-        var symbol: String {
-            switch self {
-            case .startup: "arrow.up.circle"
-            case .powerConnected: "powerplug"
-            case .powerDisconnected: "powerplug.portrait"
-            case .lowBattery: "battery.25percent"
-            case .otherApp: "app.badge"
-            }
-        }
+    /// What happens once the conditions no longer all hold.
+    enum Ending: Codable, Hashable {
+        case keep, restore
+        case switchTo(Mode)
     }
 
     var id = UUID()
-    var kind: Kind
-    var target: Mode = .off
+    /// With none, the rule only runs when the app opens.
+    var conditions: [Condition] = []
+    var target: Mode = .buzz
     /// Zero switches immediately; anything else starts a timer.
     var delay = 0
-    var app: AppReference?
-    var appEvent: AppEvent = .opens
+    var ending: Ending = .keep
 
-    func matches(_ event: SystemEvent) -> Bool {
-        switch (kind, event) {
-        case (.startup, .startup),
-             (.powerConnected, .powerConnected),
-             (.powerDisconnected, .powerDisconnected),
-             (.lowBattery, .lowBattery):
-            true
-        case (.otherApp, .app(let bundleID, let event)):
-            app?.bundleID == bundleID && appEvent == event
-        default:
-            false
-        }
-    }
+    func holds(in state: SystemState) -> Bool { conditions.allSatisfy { $0.holds(in: state) } }
+
+    private var clauses: String { conditions.map(\.summary).joined(separator: " and ") }
+
+    var summary: String { "When \(conditions.isEmpty ? "Neo Coffee Buzz opens" : clauses)" }
 
     var notificationTitle: String {
-        if kind == .otherApp, let app { "\(app.name) \(appEvent.pastTense)" } else { kind.title }
-    }
-}
-
-/// Applies the rules that match an event: first the switch, then the timer.
-/// Where several rules want the same kind of action, the last in the list wins.
-struct RuleEngine {
-    let settings: Settings
-    let controller: ModeController
-
-    func handle(_ event: SystemEvent) {
-        let matching = settings.rules.filter { $0.matches(event) }
-        if let rule = matching.last(where: { $0.delay == 0 }) {
-            controller.setMode(rule.target, source: .rule(rule.notificationTitle))
-        }
-        if let rule = matching.last(where: { $0.delay > 0 }) {
-            controller.startTimer(
-                TimerSpec(target: rule.target, seconds: rule.delay),
-                source: .rule(rule.notificationTitle))
-        }
+        guard let first = conditions.first else { return "Neo Coffee Buzz Opened" }
+        // Leave names such as "iTerm" alone.
+        if case .app = first { return clauses }
+        return clauses.prefix(1).uppercased() + clauses.dropFirst()
     }
 }
