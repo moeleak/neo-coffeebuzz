@@ -52,7 +52,9 @@ final class MenuFactory: NSObject, NSMenuDelegate {
         super.init()
         observeChanges { [weak self] in
             guard let self, let timer = controller.timer else { return }
-            countdownItem?.title = countdownTitle(timer)
+            // Read the clock first, so that it is tracked even with no menu yet.
+            let title = countdownTitle(timer)
+            countdownItem?.title = title
         }
     }
 

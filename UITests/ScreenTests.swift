@@ -95,6 +95,16 @@ final class ScreenTests: XCTestCase {
         app.buttons["Start Timer"].click()
         Thread.sleep(forTimeInterval: 1)
         capture("status-countdown")
+
+        // The countdown in the menu goes on while the menu is open.
+        item.click()
+        let countdown = app.menuItems.matching(NSPredicate(format: "title MATCHES '[0-9:]+'")).firstMatch
+        XCTAssertTrue(countdown.waitForExistence(timeout: 5))
+        let before = countdown.title
+        Thread.sleep(forTimeInterval: 3)
+        XCTAssertNotEqual(countdown.title, before)
+        capture("status-menu-countdown")
+        app.typeKey(.escape, modifierFlags: [])
     }
 
     /// Records what a right-click does; macOS 27 may not deliver it.
