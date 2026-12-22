@@ -150,7 +150,13 @@ final class CoreTests {
 
     // MARK: Rules
 
-    /// With the Mac awake, as the timers then tick every second.
+    private func sleep(_ seconds: TimeInterval) {
+        controller.willSleep()
+        time += seconds
+        controller.didWake()
+    }
+
+    /// Has the timers tick every second.
     private func wait(_ seconds: Int) {
         for _ in 0..<seconds {
             time += 1
@@ -307,21 +313,59 @@ final class CoreTests {
     }
 
     @Test func delayThatRanOutDuringSleepWaitsForTheConditions() {
-        let docked = SystemState(hasExternalDisplay: true)
-        settings.rules = [Rule(conditions: [.display(.connected)], target: .buzz, delay: 60)]
+        let docked = SystemState(onAdapter: true, hasExternalDisplay: true)
+        settings.rules = [
+            Rule(conditions: [.display(.connected)], target: .buzz, delay: 60),
+            Rule(conditions: [.power(.battery)], target: .doze, delay: 600),
+        ]
         engine.update(docked)
-        time += 3600
-        controller.update()
+        controller.willSleep()
+        time += 1800
+        // The Mac wakes up without the user for a while.
+        wait(30)
         #expect(controller.mode == .off)
+        time += 1800
+        // That the power is gone is known at once, that the display is takes longer.
+        engine.update(SystemState(hasExternalDisplay: true))
+        controller.didWake()
         #expect(controller.remaining == 10)
+        wait(5)
         engine.update(SystemState())
-        #expect(controller.timer == nil)
+        #expect(controller.mode == .off)
+        #expect(controller.remaining == 595)
 
         engine.update(docked)
-        time += 3600
-        controller.update()
+        sleep(3600)
+        wait(9)
+        #expect(controller.mode == .off)
+        wait(1)
+        #expect(controller.mode == .buzz)
+    }
+
+    @Test func delaysThatRanOutDuringSleepKeepTheirOrder() {
+        settings.rules = [
+            Rule(conditions: [isOnline], target: .doze, delay: 300),
+            Rule(conditions: [isOnline], target: .buzz, delay: 600),
+        ]
+        engine.update(online)
+        sleep(3600)
         wait(10)
         #expect(controller.mode == .buzz)
+        #expect(controller.timer == nil)
+    }
+
+    @Test func timerOfTheUserOverrulesEarlierDelaysAfterSleep() {
+        settings.rules = [
+            Rule(conditions: [isOnline], target: .buzz, delay: 300),
+            Rule(conditions: [isOnline], target: .doze, delay: 7200),
+        ]
+        controller.startTimer(TimerSpec(target: .off, seconds: 600))
+        engine.update(online)
+        sleep(3600)
+        #expect(controller.mode == .off)
+        #expect(controller.remaining == 3600)
+        wait(10)
+        #expect(controller.mode == .off)
     }
 
     @Test func endingCanSwitchToAnotherMode() {

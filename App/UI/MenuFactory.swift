@@ -106,7 +106,7 @@ final class MenuFactory: NSObject, NSMenuDelegate {
     }
 
     private func countdownTitle(_ timer: BuzzTimer) -> String {
-        DurationText.countdown(timer.remaining(at: controller.now)) + (timer.isPaused ? " (Paused)" : "")
+        DurationText.countdown(controller.remaining ?? 0) + (timer.isPaused ? " (Paused)" : "")
     }
 
     private func addTimer(to menu: NSMenu) {

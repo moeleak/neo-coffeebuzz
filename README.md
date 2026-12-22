@@ -47,7 +47,7 @@ A rule runs at the moment when all of its conditions come to hold, which include
 | App | is running, not running, in front, or not in front |
 | External display | is connected, or not connected |
 
-- It switches mode at once or after a delay. A delay is cancelled if the conditions stop holding. Several can run side by side, and the one that ends first is shown. Starting a timer yourself replaces them.
+- It switches mode at once or after a delay. A delay is cancelled if the conditions stop holding. Several can run side by side, and the one that ends first is shown. Starting a timer yourself replaces them. A delay that runs out while the Mac sleeps ends 10 seconds after it wakes up, if the conditions still hold.
 - Once they no longer hold, it does nothing, restores the previous mode, or switches to one you choose. If you have changed the mode yourself in the meantime, it leaves that alone. It never goes back to Buzz Mode after a Safety Auto-Shutoff.
 - Where several rules start to apply at once, the first in the list wins. After that, the latest to start does. Drag them to change the order.
 - A rule with no conditions runs only when the app opens.

@@ -32,7 +32,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if source == .user, mainWindow.isShowing { return }
             notifier.post(title: title, body: body)
         }
-        NSWorkspace.shared.notificationCenter.addObserver(
+        let workspace = NSWorkspace.shared.notificationCenter
+        workspace.addObserver(
+            self, selector: #selector(willSleep), name: NSWorkspace.willSleepNotification, object: nil)
+        workspace.addObserver(
             self, selector: #selector(didWake), name: NSWorkspace.didWakeNotification, object: nil)
         observeChanges { [weak self] in
             guard let self else { return }
@@ -86,8 +89,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         DispatchQueue.main.async { [rules] in rules.rulesChanged() }
     }
 
+    @objc private func willSleep() { controller.willSleep() }
+
     @objc private func didWake() {
-        controller.update()
+        controller.didWake()
         monitor.refresh()
     }
 

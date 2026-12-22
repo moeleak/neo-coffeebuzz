@@ -52,11 +52,6 @@ struct BuzzTimer: Equatable {
         guard case .paused(let remaining) = state else { return }
         state = .running(deadline: now + remaining)
     }
-
-    /// Keeps it from running out before `time`.
-    mutating func postpone(to time: TimeInterval) {
-        if let deadline, deadline < time { state = .running(deadline: time) }
-    }
 }
 
 nonisolated enum MonotonicClock {
