@@ -62,4 +62,14 @@ killall Calculator
 expect app-quit 0 0; stop
 
 start "$(rule '{"network":{"_0":"online"}},{"display":{"_0":"connected"}}' doze 0 restore)"
-expect online 1 0; stop
+expect online 1 0
+if [ -n "${CI:-}" ]; then # as this turns the network off for a moment
+  device=$(route -n get default | awk '/interface/ { print $2 }')
+  service=$(networksetup -listnetworkserviceorder | grep -B1 "Device: $device)" | head -1 | sed 's/^([0-9]*) //')
+  (sleep 40; sudo networksetup -setnetworkserviceenabled "$service" on) & # whatever happens here
+  sudo networksetup -setnetworkserviceenabled "$service" off
+  expect offline 0 0
+  sudo networksetup -setnetworkserviceenabled "$service" on
+  expect online-again 1 0
+fi
+stop
