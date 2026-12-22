@@ -206,9 +206,10 @@ final class ScreenTests: XCTestCase {
         XCTAssertTrue(editor.waitForExistence(timeout: 5))
         editor.popUpButtons.matching(NSPredicate(format: "value == 'Immediately'")).firstMatch.click()
         app.menuItems["After"].firstMatch.click()
-        for (field, text) in [("Minutes", "0"), ("Seconds", "45")] {
-            editor.textFields[field].doubleClick()
-            editor.textFields[field].typeText(text)
+        for (name, text) in [("Minutes", "0"), ("Seconds", "45")] {
+            let field = editor.textFields.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+            field.doubleClick()
+            field.typeText(text)
         }
         capture("rule-editor-delay")
         editor.buttons["Done"].click()

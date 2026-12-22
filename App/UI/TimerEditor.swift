@@ -31,7 +31,6 @@ struct DurationFields: View {
                 .textFieldStyle(.roundedBorder)
                 .multilineTextAlignment(.trailing)
                 .frame(width: 38)
-                .accessibilityLabel(name)
             Text(unit).foregroundStyle(.secondary)
         }
         .fixedSize()

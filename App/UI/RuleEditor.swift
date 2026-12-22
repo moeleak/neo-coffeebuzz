@@ -185,7 +185,6 @@ private struct ConditionFields: View {
                     .textFieldStyle(.roundedBorder)
                     .multilineTextAlignment(.trailing)
                     .frame(width: 44)
-                    .accessibilityLabel("Percent")
                 Stepper("Percent", value: value, in: 1...100, step: 5).labelsHidden()
                 Text("%")
             case .network(let network):
