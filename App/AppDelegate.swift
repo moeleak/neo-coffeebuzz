@@ -43,7 +43,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func start() {
         notifier.requestPermission()
-        observeChanges { [weak self] in self?.applyInterface() }
+        observeChanges { [weak self] in
+            guard let self else { return }
+            _ = settings.interface
+            interfaceNeedsUpdate()
+        }
         monitor.start()
         observeChanges { [weak self] in
             guard let self else { return }
@@ -68,6 +72,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func controllerNeedsUpdate() {
         // Outside the observation, which would otherwise track the clock too.
         DispatchQueue.main.async { [controller] in controller.update() }
+    }
+
+    private func interfaceNeedsUpdate() {
+        // Outside the observation: making the window reads the mode, and every
+        // change of that would then bring the window to the front.
+        DispatchQueue.main.async { [self] in applyInterface() }
     }
 
     private func rulesNeedCheck() {
