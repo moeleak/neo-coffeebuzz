@@ -31,6 +31,7 @@ struct DurationFields: View {
                 .accessibilityLabel(name)
             Text(unit).foregroundStyle(.secondary)
         }
+        .fixedSize()
     }
 }
 

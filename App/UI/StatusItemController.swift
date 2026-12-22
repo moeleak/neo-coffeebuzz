@@ -72,10 +72,13 @@ final class StatusItemController: NSObject {
             guard let button = item?.button else { return }
             NSApp.activate()
             popover.behavior = .transient
-            popover.contentViewController = NSHostingController(
+            let host = NSHostingController(
                 rootView: TimerEditor(settings: settings, controller: controller) { [weak self] in
                     self?.popover.performClose(nil)
                 })
+            popover.contentViewController = host
+            // Without a size up front the popover opens away from the button.
+            popover.contentSize = host.view.fittingSize
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
             popover.contentViewController?.view.window?.makeKey()
         }

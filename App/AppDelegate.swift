@@ -10,7 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var menus = MenuFactory(settings: settings, controller: controller, delegate: self)
     private lazy var statusItem = StatusItemController(settings: settings, controller: controller, menus: menus)
     private lazy var mainWindow = MainWindowController(settings: settings, controller: controller)
-    private lazy var settingsWindow = makeSettingsWindow()
+    private lazy var settingsWindow = SettingsWindow.make(settings: settings)
     private var welcomeWindow: NSWindow?
 
     /// Unit tests run inside the app and must not start it.
@@ -83,10 +83,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.titlebarAppearsTransparent = true
         welcomeWindow = window
         present(window)
-    }
-
-    private func makeSettingsWindow() -> NSWindow {
-        .hosting(SettingsView(settings: settings), title: "Settings")
     }
 
     private func present(_ window: NSWindow) {

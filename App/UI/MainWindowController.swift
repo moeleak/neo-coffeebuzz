@@ -11,6 +11,8 @@ extension NSWindow {
         window.styleMask = [.titled, .closable, .miniaturizable]
         window.title = title
         window.isReleasedWhenClosed = false
+        // Size it now, so that it can be centered before it first appears.
+        window.setContentSize(host.view.fittingSize)
         return window
     }
 }
@@ -20,7 +22,7 @@ final class MainWindowModel {
     var editingTimer = false
 }
 
-final class MainWindowController: NSObject {
+final class MainWindowController: NSObject, NSWindowDelegate {
     private let settings: Settings
     private let model = MainWindowModel()
     private let window: NSWindow
@@ -31,6 +33,10 @@ final class MainWindowController: NSObject {
         window = .hosting(
             MainView(settings: settings, controller: controller, model: model), title: "Neo Coffee Buzz")
         super.init()
+        // The green button is only enabled on a resizable window; see below.
+        window.styleMask.insert(.resizable)
+        window.collectionBehavior = [.fullScreenNone, .fullScreenDisallowsTiling]
+        window.delegate = self
         observeChanges { [weak self] in self?.applySize() }
     }
 
@@ -41,16 +47,16 @@ final class MainWindowController: NSObject {
         window.level = mini ? .floating : .normal
         window.titleVisibility = mini ? .hidden : .visible
         window.titlebarAppearsTransparent = mini
-        // As in the original, the green button switches between the sizes.
-        if let zoom = window.standardWindowButton(.zoomButton) {
-            zoom.isEnabled = true
-            zoom.target = self
-            zoom.action = #selector(toggleMini)
-            zoom.toolTip = mini ? "Full-Size Window" : "Mini Window"
-        }
     }
 
-    @objc private func toggleMini() { settings.miniWindow.toggle() }
+    /// As in the original, the green button switches between the sizes.
+    func windowShouldZoom(_ window: NSWindow, toFrame newFrame: NSRect) -> Bool {
+        settings.miniWindow.toggle()
+        return false
+    }
+
+    /// The content decides the size, not the user.
+    func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize { sender.frame.size }
 
     func show(activate: Bool) {
         if !placed {
@@ -61,7 +67,6 @@ final class MainWindowController: NSObject {
         if activate { NSApp.activate() }
         window.deminiaturize(nil)
         window.makeKeyAndOrderFront(nil)
-        applySize()
     }
 
     func close() { window.close() }

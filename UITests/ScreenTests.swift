@@ -85,9 +85,10 @@ final class ScreenTests: XCTestCase {
         launch(["-hasOnboarded", "YES", "-interface", "window"])
         XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 10))
         app.typeKey(",", modifierFlags: .command)
-        XCTAssertTrue(app.windows["Settings"].waitForExistence(timeout: 5))
+        let rules = app.toolbars.buttons["Rules"].firstMatch
+        XCTAssertTrue(rules.waitForExistence(timeout: 5))
         capture("settings-general")
-        app.windows["Settings"].descendants(matching: .any)["Rules"].firstMatch.click()
+        rules.click()
         app.buttons["Add Other App rule"].click()
         app.buttons["Add Startup rule"].click()
         Thread.sleep(forTimeInterval: 1)

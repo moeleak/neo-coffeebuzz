@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    name: Build the app
+    name: Build and unit tests
     runs-on: xcode-27
     timeout-minutes: 20
     steps:
@@ -36,16 +36,10 @@ jobs:
         with:
           name: icon
           path: icon.png
-
-  unit:
-    name: Unit tests
-    runs-on: xcode-27
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v6
-      - run: |
-          xcodebuild test -quiet -project NeoCoffeeBuzz.xcodeproj -scheme NeoCoffeeBuzz \
-            -destination 'platform=macOS' -only-testing:NeoCoffeeBuzzTests
+      - name: Unit tests
+        run: |
+          xcodebuild test -project NeoCoffeeBuzz.xcodeproj -scheme NeoCoffeeBuzz \
+            -destination 'platform=macOS' -only-testing:NeoCoffeeBuzzTests -derivedDataPath build
 
   ui:
     name: UI tests
@@ -54,7 +48,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - run: |
-          xcodebuild test -quiet -project NeoCoffeeBuzz.xcodeproj -scheme NeoCoffeeBuzz \
+          xcodebuild test -project NeoCoffeeBuzz.xcodeproj -scheme NeoCoffeeBuzz \
             -destination 'platform=macOS' -only-testing:NeoCoffeeBuzzUITests -resultBundlePath ui.xcresult
       - name: Export screenshots
         if: always()

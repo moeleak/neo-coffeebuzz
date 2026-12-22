@@ -2,15 +2,28 @@ import ServiceManagement
 import SwiftUI
 import UniformTypeIdentifiers
 
-struct SettingsView: View {
-    let settings: Settings
-
-    var body: some View {
-        TabView {
-            Tab("General", systemImage: "gearshape") { GeneralSettings(settings: settings) }
-            Tab("Rules", systemImage: "list.bullet.rectangle") { RulesSettings(settings: settings) }
+enum SettingsWindow {
+    /// AppKit's toolbar tabs give the standard look of a settings window.
+    static func make(settings: Settings) -> NSWindow {
+        let tabs = NSTabViewController()
+        tabs.tabStyle = .toolbar
+        func add(_ title: String, _ symbol: String, _ view: some View) {
+            let host = NSHostingController(rootView: view.frame(width: 560, height: 460))
+            host.title = title
+            let item = NSTabViewItem(viewController: host)
+            item.label = title
+            item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)
+            tabs.addTabViewItem(item)
         }
-        .frame(width: 560, height: 480)
+        add("General", "gearshape", GeneralSettings(settings: settings))
+        add("Rules", "list.bullet.rectangle", RulesSettings(settings: settings))
+
+        let window = NSWindow(contentViewController: tabs)
+        window.styleMask = [.titled, .closable, .miniaturizable]
+        window.toolbarStyle = .preference
+        window.isReleasedWhenClosed = false
+        window.setContentSize(NSSize(width: 560, height: 460))
+        return window
     }
 }
 
