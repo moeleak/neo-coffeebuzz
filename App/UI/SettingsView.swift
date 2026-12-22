@@ -48,7 +48,9 @@ private struct GeneralSettings: View {
             }
             Section {
                 Toggle("Open at login", isOn: Binding(
-                    get: { login == .enabled || login == .requiresApproval }, set: setLogin))
+                    get: { login == .enabled || login == .requiresApproval },
+                    // Passing the method itself crashes the Swift 6.3 compiler.
+                    set: { setLogin($0) }))
                 if login == .requiresApproval {
                     LabeledContent("Allow this in System Settings to finish.") {
                         Button("Open Login Items…") { SMAppService.openSystemSettingsLoginItems() }
