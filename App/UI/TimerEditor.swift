@@ -22,7 +22,7 @@ struct DurationFields: View {
     }
 
     private func field(_ unit: String, _ value: Binding<Int>, _ name: String) -> some View {
-        HStack(spacing: 2) {
+        HStack(spacing: 4) {
             TextField(name, value: value, format: .number.grouping(.never))
                 .labelsHidden()
                 .textFieldStyle(.roundedBorder)

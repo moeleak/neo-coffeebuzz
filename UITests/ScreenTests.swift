@@ -44,13 +44,30 @@ final class ScreenTests: XCTestCase {
 
         // The green button switches between the window sizes.
         let width = window.frame.width
+        checkSizeIsFixed(window)
         window.buttons[XCUIIdentifierZoomWindow].click()
         Thread.sleep(forTimeInterval: 1)
         XCTAssertLessThan(window.frame.width, width)
+        app.menuBarItems["Window"].hover() // away from the button, which has a hover menu
+        Thread.sleep(forTimeInterval: 1)
         capture("mini-window")
+        checkSizeIsFixed(window)
         window.buttons[XCUIIdentifierZoomWindow].click()
         Thread.sleep(forTimeInterval: 1)
         XCTAssertEqual(window.frame.width, width, accuracy: 1)
+    }
+
+    /// Neither dragging a corner nor the system's Fill command may resize it.
+    private func checkSizeIsFixed(_ window: XCUIElement) {
+        let size = window.frame.size
+        let corner = window.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 1))
+        corner.press(forDuration: 0.2, thenDragTo: corner.withOffset(CGVector(dx: 80, dy: 80)))
+        XCTAssertEqual(window.frame.size, size)
+        app.menuBarItems["Window"].click()
+        let fill = app.menuItems["Fill"].firstMatch
+        if fill.exists, fill.isEnabled { fill.click() } else { app.typeKey(.escape, modifierFlags: []) }
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(window.frame.size, size)
     }
 
     func testStatusItem() {
@@ -73,7 +90,7 @@ final class ScreenTests: XCTestCase {
 
     /// Records what a right-click does; macOS 27 may not deliver it.
     func testStatusItemRightClick() {
-        launch(["-hasOnboarded", "YES", "-interface", "both", "-miniWindow", "NO"])
+        launch(["-hasOnboarded", "YES", "-interface", "both", "-miniWindow", "NO", "-AppleInterfaceStyle", "Dark"])
         let item = app.statusItems.firstMatch
         XCTAssertTrue(item.waitForExistence(timeout: 10))
         item.rightClick()

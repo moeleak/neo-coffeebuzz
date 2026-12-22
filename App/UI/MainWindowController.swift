@@ -6,7 +6,8 @@ extension NSWindow {
     /// A fixed-size window that follows the size of its SwiftUI content.
     static func hosting(_ view: some View, title: String) -> NSWindow {
         let host = NSHostingController(rootView: view)
-        host.sizingOptions = .preferredContentSize
+        // The limits also keep the system from tiling or filling the window.
+        host.sizingOptions = [.preferredContentSize, .minSize, .maxSize]
         let window = NSWindow(contentViewController: host)
         window.styleMask = [.titled, .closable, .miniaturizable]
         window.title = title
@@ -54,9 +55,6 @@ final class MainWindowController: NSObject, NSWindowDelegate {
         settings.miniWindow.toggle()
         return false
     }
-
-    /// The content decides the size, not the user.
-    func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize { sender.frame.size }
 
     func show(activate: Bool) {
         if !placed {

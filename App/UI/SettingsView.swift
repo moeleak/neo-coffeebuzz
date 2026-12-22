@@ -88,15 +88,12 @@ private struct RulesSettings: View {
                             }
                         }
                     }
+                    // Always a row, as headers of empty sections run together.
+                    Button("Add Rule", systemImage: "plus") { settings.rules.append(Rule(kind: kind)) }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel("Add \(kind.title) rule")
                 } header: {
-                    HStack {
-                        Label(kind.title, systemImage: kind.symbol)
-                        Spacer()
-                        Button("Add Rule", systemImage: "plus") { settings.rules.append(Rule(kind: kind)) }
-                            .labelStyle(.iconOnly)
-                            .buttonStyle(.borderless)
-                            .accessibilityLabel("Add \(kind.title) rule")
-                    }
+                    Label(kind.title, systemImage: kind.symbol)
                 }
             }
             Section {
