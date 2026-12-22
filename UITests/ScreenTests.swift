@@ -73,7 +73,7 @@ final class ScreenTests: XCTestCase {
     private func checkSizeIsFixed(_ window: XCUIElement) {
         let size = window.frame.size
         let corner = window.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 1))
-        corner.press(forDuration: 0.2, thenDragTo: corner.withOffset(CGVector(dx: 80, dy: 80)))
+        corner.click(forDuration: 0.2, thenDragTo: corner.withOffset(CGVector(dx: 80, dy: 80)))
         XCTAssertEqual(window.frame.size, size)
         app.menuBarItems["Window"].click()
         let fill = app.menuItems["Fill"].firstMatch
@@ -192,7 +192,8 @@ final class ScreenTests: XCTestCase {
         XCTAssertTrue(first.waitForExistence(timeout: 5))
         XCTAssertLessThan(first.frame.minY, second.frame.minY)
         let middle = CGVector(dx: 0.5, dy: 0.5)
-        first.coordinate(withNormalizedOffset: middle).press(
+        // Not `press`, which is a touch on macOS 27.
+        first.coordinate(withNormalizedOffset: middle).click(
             forDuration: 0.3,
             thenDragTo: second.coordinate(withNormalizedOffset: middle).withOffset(CGVector(dx: 0, dy: 40)),
             withVelocity: .slow, thenHoldForDuration: 0.5)
@@ -201,7 +202,16 @@ final class ScreenTests: XCTestCase {
         XCTAssertLessThan(second.frame.minY, first.frame.minY)
 
         first.doubleClick()
-        XCTAssertTrue(app.sheets.firstMatch.waitForExistence(timeout: 5))
-        capture("rule-editor-double-click")
+        let editor = app.sheets.firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        editor.popUpButtons.matching(NSPredicate(format: "value == 'Immediately'")).firstMatch.click()
+        app.menuItems["After"].firstMatch.click()
+        for (field, text) in [("Minutes", "0"), ("Seconds", "45")] {
+            editor.textFields[field].doubleClick()
+            editor.textFields[field].typeText(text)
+        }
+        capture("rule-editor-delay")
+        editor.buttons["Done"].click()
+        XCTAssertTrue(app.staticTexts["Switch to Buzz Mode after 45 seconds"].waitForExistence(timeout: 5))
     }
 }
