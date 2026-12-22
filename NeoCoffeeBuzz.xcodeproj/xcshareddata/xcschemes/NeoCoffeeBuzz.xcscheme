@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Scheme LastUpgradeVersion="2700" version="1.7">
+  <BuildAction parallelizeBuildables="YES" buildImplicitDependencies="YES"><BuildActionEntries>
+    <BuildActionEntry buildForTesting="YES" buildForRunning="YES" buildForProfiling="YES" buildForArchiving="YES" buildForAnalyzing="YES"><BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="C0FFEE00000000000000000A" BuildableName="Neo Coffee Buzz.app" BlueprintName="NeoCoffeeBuzz" ReferencedContainer="container:NeoCoffeeBuzz.xcodeproj"/></BuildActionEntry>
+  </BuildActionEntries></BuildAction>
+  <TestAction buildConfiguration="Debug" selectedDebuggerIdentifier="Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier="Xcode.DebuggerFoundation.Launcher.LLDB" shouldUseLaunchSchemeArgsEnv="YES"><Testables>
+    <TestableReference skipped="NO"><BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="C0FFEE000000000000000014" BuildableName="NeoCoffeeBuzzTests.xctest" BlueprintName="NeoCoffeeBuzzTests" ReferencedContainer="container:NeoCoffeeBuzz.xcodeproj"/></TestableReference>
+    <TestableReference skipped="NO"><BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="C0FFEE00000000000000001E" BuildableName="NeoCoffeeBuzzUITests.xctest" BlueprintName="NeoCoffeeBuzzUITests" ReferencedContainer="container:NeoCoffeeBuzz.xcodeproj"/></TestableReference>
+  </Testables></TestAction>
+  <LaunchAction buildConfiguration="Debug" selectedDebuggerIdentifier="Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier="Xcode.DebuggerFoundation.Launcher.LLDB" launchStyle="0" useCustomWorkingDirectory="NO"><BuildableProductRunnable runnableDebuggingMode="0"><BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="C0FFEE00000000000000000A" BuildableName="Neo Coffee Buzz.app" BlueprintName="NeoCoffeeBuzz" ReferencedContainer="container:NeoCoffeeBuzz.xcodeproj"/></BuildableProductRunnable></LaunchAction>
+  <ArchiveAction buildConfiguration="Release" revealArchiveInOrganizer="YES"/>
+</Scheme>

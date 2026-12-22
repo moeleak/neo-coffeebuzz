@@ -1,0 +1,89 @@
+name: CI
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    name: Build the app
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build
+        run: |
+          xcodebuild build -quiet -project NeoCoffeeBuzz.xcodeproj -scheme NeoCoffeeBuzz \
+            -configuration Release -destination 'generic/platform=macOS' -derivedDataPath build
+      - name: Package
+        run: |
+          app="build/Build/Products/Release/Neo Coffee Buzz.app"
+          codesign --verify --deep --strict "$app"
+          codesign -d --entitlements - "$app"
+          plutil -p "$app/Contents/Info.plist"
+          ls -l "$app/Contents/Resources"
+          ditto -c -k --keepParent "$app" NeoCoffeeBuzz.zip
+          sips -s format png "$app/Contents/Resources/AppIcon.icns" --out icon.png
+      - uses: actions/upload-artifact@v5
+        with:
+          name: NeoCoffeeBuzz
+          path: NeoCoffeeBuzz.zip
+      - uses: actions/upload-artifact@v5
+        with:
+          name: icon
+          path: icon.png
+
+  unit:
+    name: Unit tests
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - run: |
+          xcodebuild test -quiet -project NeoCoffeeBuzz.xcodeproj -scheme NeoCoffeeBuzz \
+            -destination 'platform=macOS' -only-testing:NeoCoffeeBuzzTests
+
+  ui:
+    name: UI tests
+    runs-on: xcode-27
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+      - run: |
+          xcodebuild test -quiet -project NeoCoffeeBuzz.xcodeproj -scheme NeoCoffeeBuzz \
+            -destination 'platform=macOS' -only-testing:NeoCoffeeBuzzUITests -resultBundlePath ui.xcresult
+      - name: Export screenshots
+        if: always()
+        run: xcrun xcresulttool export attachments --path ui.xcresult --output-path shots
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: screenshots-ui
+          path: shots
+
+  smoke:
+    name: Sleep prevention on ${{ matrix.os }}
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26, xcode-27]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v6
+        with:
+          name: NeoCoffeeBuzz
+      - run: |
+          ditto -x -k NeoCoffeeBuzz.zip .
+          Scripts/smoke.sh "$PWD/Neo Coffee Buzz.app" shots
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: screenshots-${{ matrix.os }}
+          path: shots

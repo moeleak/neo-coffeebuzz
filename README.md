@@ -1,0 +1,36 @@
+# Neo Coffee Buzz
+
+Keeps your Mac awake, for as long as you want. A remake in Swift of
+[Coffee Buzz](https://coffeebuzz.aaronpantling.com) 2.0 by Aaron Pantling, which is no longer sold.
+This is an independent project, not affiliated with the original; its code and artwork are new.
+
+Requires macOS 15 or later, on Apple silicon or Intel.
+
+## Features
+
+- **Buzz Mode** keeps the Mac and its display awake, **Doze Mode** lets only the display sleep, and **Off** does neither.
+- Control it from the menu bar, a window, or both, and from the Dock icon. The green button turns the window into a floating Mini Window.
+- A timer switches mode after a preset or custom time. It can be paused, shown in the menu bar, and the last three are remembered.
+- Rules switch mode, at once or after a delay: at startup, when the power adapter is connected or disconnected, when the battery is low, or when another app opens, quits, or comes to or leaves the front.
+- Safety Auto-Shutoff moves from Buzz Mode to Doze Mode after 3 hours, or a time you choose, to reduce the risk of burn-in.
+
+Like the original, it cannot prevent sleep that you ask for with the Sleep command or by closing the lid.
+
+## Choices of this remake
+
+Where the original's behavior is not documented:
+
+- The mode at launch is Off, unless a startup rule says otherwise.
+- Right-clicking the menu bar item goes from Off to Doze Mode to Buzz Mode. On macOS 27 the system runs the menu and this is not available.
+- The plain mode names are “Keep Display Awake” and “Keep Mac Awake”.
+- Settings of the original app are not imported.
+
+## Building
+
+Open `NeoCoffeeBuzz.xcodeproj` in Xcode 27 and run it.
+
+Builds from CI are not notarized. After unzipping one, allow it with:
+
+```sh
+xattr -d com.apple.quarantine "Neo Coffee Buzz.app"
+```

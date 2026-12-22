@@ -1,0 +1,17 @@
+{
+  "fill" : {
+    "linear-gradient" : [ "display-p3:1.00000,0.56000,0.27000,1.00000", "display-p3:0.87000,0.16000,0.05000,1.00000" ]
+  },
+  "groups" : [
+    {
+      "layers" : [
+        { "glass" : false, "image-name" : "coffee.svg", "name" : "coffee" },
+        { "glass" : true, "image-name" : "mug.svg", "name" : "mug" }
+      ],
+      "shadow" : { "kind" : "neutral", "opacity" : 0.5 },
+      "specular" : true,
+      "translucency" : { "enabled" : false, "value" : 0.5 }
+    }
+  ],
+  "supported-platforms" : { "squares" : [ "macOS" ] }
+}
